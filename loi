@@ -1,0 +1,74 @@
+Khi khởi tạo GitHub Codespaces mà gặp banner Recovery Mode hoặc chạy docker version / java -version báo command not found, nguyên nhân là quá trình dựng container từ .devcontainer/devcontainer.json bị lỗi (do nghẽn mạng hoặc lỗi kho gói của image nền), khiến GitHub đẩy bạn vào container dự phòng không có sẵn Docker, JDK 17 và cũng không chạy được Docker daemon do thiếu quyền quản trị mạng (CAP_NET_ADMIN).
+
+Xử lý sự cố này theo thứ tự 3 phương án dưới đây (tuyệt đối không tự ý sửa và commit tệp .devcontainer/devcontainer.json vì vi phạm quy chế đề thi):
+
+Phương án 1: Dựng lại máy ảo Codespaces (Thử đầu tiên)
+Áp dụng khi nghi ngờ lỗi do gián đoạn mạng tạm thời lúc khởi tạo lần đầu.
+
+Chạy lệnh Rebuild Container trên trình duyệt:
+Nhấn tổ hợp phím Ctrl + Shift + P (hoặc F1), gõ Codespaces: Rebuild Container, chọn Rebuild và chờ 2–3 phút.
+
+Tiêu chí hoàn thành: Trình duyệt tải lại không còn banner cảnh báo Recovery Mode; lệnh docker version hiển thị đầy đủ cả hai khối Client: và Server:, và java -version trả về openjdk version "17...".
+
+Phương án 2: Chuyển sang làm trực tiếp trên laptop cá nhân (Khuyên dùng nếu Rebuild vẫn lỗi)
+Nếu sau khi Rebuild máy ảo vẫn rơi vào Recovery Mode (do lỗi cấu hình có sẵn trong .devcontainer của đề), hãy thực hiện theo Phụ lục 2 – Lỗi 1 của đề thi:
+
+Báo giám thị xác nhận lỗi hạ tầng:
+Giơ tay thông báo cho giám thị về việc Codespaces rơi vào Recovery Mode do lỗi dựng image nền của đề, sau đó mở Docker Desktop (hoặc WSL2/Linux) trên laptop cá nhân để làm tiếp.
+
+Tiêu chí hoàn thành: Giám thị đã ghi nhận sự cố môi trường; trên terminal máy cá nhân, lệnh docker version (đủ cả Client & Server) và java -version (JDK 17) chạy thông suốt.
+
+Clone repository từ GitHub về máy cá nhân và kéo đủ nhánh:
+Mở terminal trên laptop, chạy các lệnh sau:
+
+Bash
+git clone https://github.com/<tai_khoan>/<ten_repo>.git
+cd <ten_repo>
+git branch --track feature/bao-cao origin/feature/bao-cao
+Tiêu chí hoàn thành: Lệnh git branch -a hiển thị đủ cả main và feature/bao-cao; git remote -v trỏ đúng về URL repository trên GitHub.
+
+Chuẩn hóa tương thích Linux trước khi làm bài (Bắt buộc nếu dùng Windows):
+
+Chuyển định dạng xuống dòng sang LF (ở góc dưới bên phải VS Code) cho hai tệp intern/run_nginx.sh và intern/run_db.sh.
+
+Cấp quyền thực thi cho gradlew lưu thẳng vào lịch sử Git:
+
+Bash
+git update-index --chmod=+x app/gradlew
+Tắt toàn bộ tiện ích AI (GitHub Copilot, Tabnine...) trong IDE suốt 90 phút đầu (Pha 1 – AI-0).
+
+Tiêu chí hoàn thành: Lệnh git ls-files -s app/gradlew in ra mã quyền 100755 (thay vì 100644); biểu tượng Copilot ở thanh trạng thái IDE đã tắt.
+
+Xóa máy ảo Codespace bị lỗi:
+Truy cập [github.com/codespaces](https://github.com/codespaces), bấm dấu ... cạnh Codespace đang lỗi và chọn Delete.
+
+Tiêu chí hoàn thành: Danh sách trên [github.com/codespaces](https://github.com/codespaces) không còn máy ảo dư thừa gây tốn dung lượng lưu trữ.
+
+Phương án 3: Đổi tạm image nền của Codespaces (Chỉ dùng khi laptop không cài sẵn Docker)
+Trong Recovery Container mặc định, bạn không thể cài và chạy dockerd trực tiếp vì container này bị khóa quyền tạo card mạng ảo (iptables: Permission denied). Nếu máy cá nhân không có Docker và bắt buộc phải dùng Codespaces (khi luyện tập hoặc được giám thị cho phép), hãy làm theo 3 bước sau:
+
+Đổi tạm image nền trong .devcontainer/devcontainer.json:
+Mở tệp .devcontainer/devcontainer.json, đổi giá trị "image" sang image Ubuntu chuẩn (không bị lỗi khóa GPG của kho Yarn) và đảm bảo có feature Java 17:
+
+JSON
+"image": "mcr.microsoft.com/devcontainers/base:ubuntu-22.04",
+"features": {
+  "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+  "ghcr.io/devcontainers/features/java:1": {
+    "version": "17"
+  }
+}
+Tiêu chí hoàn thành: Tệp .devcontainer/devcontainer.json đã được lưu với image nền ubuntu-22.04.
+
+Dựng lại container để nạp Docker và Java 17:
+Nhấn Ctrl + Shift + P → chọn Codespaces: Rebuild Container → Rebuild và chờ 2–3 phút.
+
+Tiêu chí hoàn thành: Máy ảo khởi động vào môi trường Ubuntu chuẩn, không còn cảnh báo Recovery Mode; docker version và java -version chạy hợp lệ.
+
+Khôi phục nguyên trạng .devcontainer/devcontainer.json ngay lập tức:
+Ngay khi Terminal mở lại, chạy lệnh hoàn tác thay đổi trên tệp cấu hình để không vi phạm quy định cấm sửa .devcontainer khi commit nộp bài (máy ảo đang chạy vẫn giữ nguyên Docker và Java miễn là bạn không bấm Rebuild lần nữa):
+
+Bash
+git checkout -- .devcontainer/devcontainer.json
+git status
+Tiêu chí hoàn thành: Lệnh git status báo nothing to commit, working tree clean và không còn tệp nào trong .devcontainer/ bị đánh dấu chỉnh sửa.
