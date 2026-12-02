@@ -1,7 +1,10 @@
-Codespaces: Rebuild Container (khởi tạo lại nếu không cài được docker hoặc java)
+Mẹo xử lý môi trường đầu giờ: Nếu khi tạo Codespaces gặp banner cảnh báo Recovery Mode hoặc chạy docker version / java -version báo command not found, nhấn Ctrl + Shift + P → chọn Codespaces: Rebuild Container.
+Tiêu chí hoàn thành: Cửa sổ trình duyệt tải lại không còn banner cảnh báo Recovery Mode; lệnh docker version hiển thị cả hai khối Client: và Server:, và java -version trả về openjdk version "17...".
 
 00 – 10' | Khởi tạo Repository & GitHub Codespaces (Pha 1 – AI-0)
 Tạo repository rỗng trên GitHub: Tạo repo mới đặt đúng tên [Tên_Lớp]_DevOps_DanhGiaNangLuc, chế độ Public, không tích chọn khởi tạo README, .gitignore hay LICENSE.
+
+Tiêu chí hoàn thành: Giao diện repository trên GitHub hiển thị màn hình hướng dẫn thiết lập ban đầu (Quick setup) và chưa có bất kỳ tệp hay commit nào.
 
 Clone từ shoplite.bundle trên laptop cá nhân: Mở terminal tại thư mục chứa tệp shoplite.bundle, chạy tuần tự các lệnh sau (lưu ý phải chạy git branch --track trước khi đổi origin sang GitHub):
 
@@ -11,7 +14,11 @@ cd shoplite
 git branch --track feature/bao-cao origin/feature/bao-cao
 git remote set-url origin https://github.com/<tai_khoan>/<ten_repo>.git
 git push -u origin main feature/bao-cao
+Tiêu chí hoàn thành: Lệnh git branch --track in ra branch 'feature/bao-cao' set up to track 'origin/feature/bao-cao'; lệnh git push báo * [new branch] main -> main và * [new branch] feature/bao-cao -> feature/bao-cao. Tải lại (F5) trang GitHub thấy đầy đủ thư mục app, intern, junior và có đủ 2 nhánh.
+
 Khởi tạo Codespaces trên trình duyệt: Vào trang repository trên GitHub → Code → Codespaces → Create codespace on main.
+
+Tiêu chí hoàn thành: Trình duyệt mở giao diện trình soạn thảo nền web, không có cảnh báo Recovery Mode, dấu nhắc lệnh Terminal hiển thị /workspaces/<ten_repo> (main) $.
 
 Cấu hình nhánh & kiểm tra môi trường trong Codespaces: Mở Terminal của Codespaces và chạy:
 
@@ -20,7 +27,7 @@ git branch --track feature/bao-cao origin/feature/bao-cao
 git branch -a
 docker version
 java -version
-Đạt yêu cầu: git branch -a hiển thị cả main và feature/bao-cao; Docker và JDK 17 trả về phiên bản hợp lệ.
+Tiêu chí hoàn thành: git branch -a liệt kê đủ 4 dòng (main, feature/bao-cao, remotes/origin/main, remotes/origin/feature/bao-cao); docker version hiển thị cả Client: lẫn Server:; java -version in ra openjdk version "17...".
 
 10 – 35' | Hoàn tất Tầng Intern – Mục 4.1 (Pha 1 – AI-0)
 Gộp nhánh feature/bao-cao vào main và xử lý xung đột (DO-I1, DO-I2):
@@ -33,6 +40,8 @@ Mở CHANGELOG.md, giữ lại cả hai dòng nội dung mới của hai nhánh,
 Bash
 git add CHANGELOG.md
 git commit -m "Merge branch feature/bao-cao into main"
+Tiêu chí hoàn thành: Lệnh grep -E "<<<<<<<|=======|>>>>>>>" CHANGELOG.md không trả về kết quả nào; lệnh git log -n 1 --merges --oneline hiển thị merge commit mới tạo.
+
 Hoàn tác commit tắt test (DO-I3): Xem mã hash của commit "Tạm tắt test cho build nhanh" và dùng git revert để tạo commit đảo ngược:
 
 Bash
@@ -42,6 +51,8 @@ Chạy kiểm tra nhanh để chắc chắn bộ test đã bật lại:
 
 Bash
 (cd app && ./gradlew test)
+Tiêu chí hoàn thành: git log -n 1 --oneline xuất hiện commit Revert "Tạm tắt test cho build nhanh"; lệnh ./gradlew test chạy qua các bài kiểm thử và kết thúc bằng dòng BUILD SUCCESSFUL.
+
 Gỡ theo dõi .env và cập nhật .gitignore (DO-I4):
 
 Bash
@@ -51,12 +62,16 @@ git add .gitignore
 git commit -m "Stop tracking .env and ignore it"
 (Chỉ ghi .env, không ghi .env* để tránh chặn tệp .env.example ở phần sau).
 
+Tiêu chí hoàn thành: Lệnh git ls-files .env trả về rỗng (không còn bị Git theo dõi), ls -la .env vẫn còn tệp trên máy, git check-ignore -v .env trỏ tới dòng .env trong .gitignore, và git check-ignore -v .env.example không trả về kết quả.
+
 Gắn tag có chú thích v1.0.0 và đẩy lên GitHub (DO-I5):
 
 Bash
 git tag -a v1.0.0 -m "Release v1.0.0"
 git push origin main
 git push origin v1.0.0
+Tiêu chí hoàn thành: Lệnh git show v1.0.0 --stat hiển thị dòng đầu tiên là tag v1.0.0 kèm nội dung chú thích Release v1.0.0 (xác nhận là annotated tag); lệnh git ls-remote --tags origin in ra cả mã hash của tag và refs/tags/v1.0.0^{}.
+
 Viết script chạy Nginx (4.1.2 – DO-I6, DO-I7, DO-I9): Tạo nội dung tệp intern/run_nginx.sh, thêm dòng xóa container cũ ở đầu để chạy lại lần 2 không báo lỗi trùng tên:
 
 Bash
@@ -68,6 +83,8 @@ docker run -d \
   -p 8081:80 \
   -v "$(pwd)/intern/site:/usr/share/nginx/html:ro" \
   nginx:1.27-alpine
+Tiêu chí hoàn thành: Tệp intern/run_nginx.sh lưu định dạng xuống dòng LF, chứa đủ tham số --name web-tinh, --restart unless-stopped, -p 8081:80 và mount chỉ đọc :ro.
+
 Viết script chạy PostgreSQL (4.1.3 – DO-I8, DO-I9): Tạo nội dung tệp intern/run_db.sh:
 
 Bash
@@ -82,6 +99,8 @@ docker run -d \
   -p 5433:5432 \
   -v pgdata-thu:/var/lib/postgresql/data \
   postgres:16-alpine
+Tiêu chí hoàn thành: Tệp intern/run_db.sh lưu định dạng LF, chứa đủ --name db-thu, --restart unless-stopped, -p 5433:5432, volume pgdata-thu:/var/lib/postgresql/data và 3 biến môi trường POSTGRES_*.
+
 Kiểm thử chạy 2 lần liên tiếp, sau đó commit và push:
 
 Bash
@@ -93,6 +112,8 @@ docker ps
 git add intern/run_nginx.sh intern/run_db.sh
 git commit -m "Add run_nginx.sh and run_db.sh scripts"
 git push origin main
+Tiêu chí hoàn thành: Lần chạy thứ 2 của cả hai script in ra ID container mới mà không báo lỗi Conflict. The container name ... is already in use; curl -i http://localhost:8081 trả về HTTP/1.1 200 OK kèm mã HTML; docker ps hiển thị cả web-tinh (0.0.0.0:8081->80/tcp) và db-thu (0.0.0.0:5433->5432/tcp) đang Up; git status báo working tree clean.
+
 35 – 80' | Hoàn tất Tầng Fresher – Mục 4.2 (Pha 1 – AI-0)
 Viết Multi-stage app/Dockerfile (4.2.1 – DO-F1 đến DO-F4): Dùng JDK 17 ở giai đoạn build và JRE 17 Alpine ở giai đoạn chạy với user không phải root:
 
@@ -114,6 +135,8 @@ RUN chown appuser:appgroup app.jar
 USER appuser
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
+Tiêu chí hoàn thành: Tệp app/Dockerfile có đủ 2 chỉ thị FROM, giai đoạn chạy dùng jre-alpine, chỉ sao chép tệp shoplite.jar sang và đặt USER appuser trước ENTRYPOINT.
+
 Build và kiểm chứng image độc lập:
 
 Bash
@@ -123,7 +146,7 @@ docker run --rm --entrypoint whoami shoplite
 docker run -d --name test-app -p 8080:8080 -e SPRING_PROFILES_ACTIVE=local shoplite
 sleep 10 && curl http://localhost:8080/actuator/health
 docker rm -f test-app
-Đạt yêu cầu: Kích thước image nhỏ hơn 350 MB, whoami trả về appuser, endpoint /actuator/health trả về {"status":"UP",...}.
+Tiêu chí hoàn thành: docker build kết thúc thành công; docker images shoplite hiển thị cột SIZE nhỏ hơn 350MB (thường khoảng 180–220MB); lệnh whoami in ra appuser; lệnh curl trả về {"status":"UP",...}; container tạm test-app đã được xóa sạch.
 
 Tạo .env.example và docker-compose.yml ở thư mục gốc (4.2.2 – DO-F5 đến DO-F7):
 
@@ -171,6 +194,8 @@ volumes:
 
 networks:
   shoplite-net:
+Tiêu chí hoàn thành: Tệp .env.example chứa đủ 4 khóa DB_NAME, DB_USER, DB_PASSWORD, APP_PORT; tệp docker-compose.yml không ghi cứng mật khẩu và khai báo volumes: cùng networks: ở cấp gốc.
+
 Kiểm thử lưu trữ dữ liệu qua down và up:
 
 Bash
@@ -184,6 +209,8 @@ docker compose up -d
 sleep 12
 curl http://localhost:8080/api/products
 docker compose down -v
+Tiêu chí hoàn thành: curl .../actuator/health trả về "status":"UP" và "db":{"status":"UP"}; lệnh POST trả về HTTP 201 (hoặc JSON sản phẩm vừa tạo); sau khi docker compose down rồi up -d, lệnh GET /api/products vẫn trả về danh sách chứa sản phẩm "But bi".
+
 Tạo pipeline CI tại .github/workflows/ci.yml (4.2.3 – DO-F8 đến DO-F10):
 
 YAML
@@ -215,6 +242,8 @@ jobs:
         with:
           name: shoplite-jar
           path: app/build/libs/shoplite.jar
+Tiêu chí hoàn thành: Tệp .github/workflows/ci.yml có trigger cho cả push và pull_request vào main, dùng JDK 17 với cache: gradle, chạy ./gradlew test, ./gradlew bootJar và tải lên artifact shoplite-jar.
+
 Commit và đẩy toàn bộ phần Fresher lên main:
 
 Bash
@@ -222,8 +251,12 @@ git status
 git add app/Dockerfile .env.example docker-compose.yml .github/workflows/ci.yml
 git commit -m "Add Dockerfile, Docker Compose, and CI workflow"
 git push origin main
+Tiêu chí hoàn thành: git status không liệt kê tệp .env (chỉ có .env.example), git push origin main thành công mà không báo từ chối.
+
 80 – 90' | Đệm an toàn chốt Mốc 1 (Pha 1 – AI-0)
 Xác nhận trạng thái CI trên GitHub: Mở tab Actions của repository, kiểm tra workflow CI trên commit mới nhất của main đã chạy xong và báo tích xanh (DO-F9). Nếu Actions bị khóa, vào Settings → Actions → General → Allow all actions and reusable workflows.
+
+Tiêu chí hoàn thành: Workflow CI hiển thị biểu tượng tích xanh lá, bên trong trang tóm tắt run có mục Artifacts chứa tệp shoplite-jar.
 
 Kiểm tra cấu trúc nhánh main và tag trên web GitHub:
 
@@ -231,7 +264,11 @@ Kiểm tra cấu trúc nhánh main và tag trên web GitHub:
 
 Vào mục Tags xác nhận v1.0.0 đang trỏ đúng commit của Mục 4.1.1.
 
+Tiêu chí hoàn thành: Toàn bộ các tệp bắt buộc hiện diện trên giao diện web nhánh main, không có .env, và mã commit của tag v1.0.0 khớp với commit làm xong 4.1.1.
+
 Giải phóng cổng tạm (nếu cần): Kiểm tra docker ps và dừng các container tạm đang chiếm cổng 8080 để tránh xung đột khi sang Pha 2.
+
+Tiêu chí hoàn thành: docker ps không còn container nào giữ cổng 8080 (ss -ltnp | grep 8080 trả về rỗng).
 
 90 – 120' | Sửa hệ thống junior/ & Nâng cao Compose (Pha 2 – AI-2)
 Khởi chạy thử để thu thập log lỗi gốc (phục vụ báo cáo 4.3.3):
@@ -241,6 +278,8 @@ cp junior/.env.example junior/.env
 docker compose -f junior/docker-compose.yml up -d --build
 docker compose -f junior/docker-compose.yml ps
 docker compose -f junior/docker-compose.yml logs
+Tiêu chí hoàn thành: Đã lưu lại được nguyên văn các dòng log lỗi từ docker compose logs (như Connection refused, 502 Bad Gateway, sai tên biến môi trường) để đưa vào báo cáo bai_lam.md.
+
 Rà soát và sửa lỗi trên 3 tệp của thư mục junior/ (4.3.1):
 
 junior/nginx/default.conf: Sửa proxy_pass để trỏ đúng tên service và cổng nội bộ http://app:8080; (khắc phục lỗi trỏ nhầm localhost hoặc sai tên service/cổng).
@@ -252,6 +291,8 @@ Sửa DB_HOST: db trong service app (tránh trỏ localhost).
 Đồng bộ tên biến môi trường giữa .env.example và docker-compose.yml (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD cho db; DB_NAME, DB_USER, DB_PASSWORD cho app).
 
 Đảm bảo cả 3 dịch vụ (nginx/proxy, app, db) nằm trong cùng một network.
+
+Tiêu chí hoàn thành: junior/nginx/default.conf trỏ proxy_pass http://app:8080;, junior/docker-compose.yml dùng DB_HOST: db và khớp 100% tên khóa biến với junior/.env.example.
 
 Bổ sung Healthcheck, khởi động tuần tự (DO-J3, DO-J4) và các cấu hình nâng cao (DO-JA1, DO-JA2) vào junior/docker-compose.yml:
 
@@ -284,6 +325,8 @@ YAML
 depends_on:
   db:
     condition: service_healthy
+Tiêu chí hoàn thành: Lệnh docker compose -f junior/docker-compose.yml config chạy không báo lỗi cú pháp YAML; chỉ dịch vụ proxy có mục ports:; cả 3 dịch vụ đều có restart: unless-stopped; app có mem_limit: 512m và depends_on điều kiện service_healthy.
+
 Kiểm chứng khởi động sạch trên volume trống:
 
 Bash
@@ -293,7 +336,7 @@ docker compose -f junior/docker-compose.yml ps
 docker inspect --format '{{.Name}}: RestartCount={{.RestartCount}} Health={{.State.Health.Status}}' $(docker compose -f junior/docker-compose.yml ps -q)
 curl -i http://localhost:8080/api/products
 curl -i http://localhost:8080/actuator/health
-Đạt yêu cầu: db và app đều ở trạng thái healthy, RestartCount=0, cả 2 lệnh curl qua cổng 8080 trả về 200 OK và "status":"UP". Xóa tệp tạm junior/.env trước khi commit.
+Tiêu chí hoàn thành: Lệnh docker inspect in ra RestartCount=0 và Health=healthy cho cả db và app; curl -i http://localhost:8080/api/products trả về HTTP/1.1 200 OK; curl -i http://localhost:8080/actuator/health trả về {"status":"UP",...,"db":{"status":"UP"}}; docker ps chỉ thấy duy nhất container proxy mở cổng 0.0.0.0:8080->80/tcp. Nhớ xóa tệp tạm junior/.env trước khi commit.
 
 120 – 140' | Sửa Pipeline phát hành GHCR & Nâng cao CD (Pha 2 – AI-2)
 Cập nhật app/Dockerfile để nhận version từ tag lúc build (DO-JA4): Thêm 2 dòng sau vào trước ENTRYPOINT của giai đoạn chạy trong app/Dockerfile:
@@ -301,6 +344,8 @@ Cập nhật app/Dockerfile để nhận version từ tag lúc build (DO-JA4): T
 Dockerfile
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
+Tiêu chí hoàn thành: Trong app/Dockerfile, khai báo ARG APP_VERSION=dev và ENV APP_VERSION=${APP_VERSION} nằm ở giai đoạn runtime (sau FROM eclipse-temurin:17-jre-alpine và trước ENTRYPOINT).
+
 Đọc và sửa tệp .github/workflows/release.yml (4.3.2 + DO-JA3, DO-JA4): Ghi lại các lỗi sẵn có trong tệp gốc (như sai filter tag release-*, thiếu quyền packages: write, tên tài khoản viết hoa gây lỗi định dạng Docker tag, sai đường dẫn context: ./app), sau đó cập nhật thành:
 
 YAML
@@ -358,6 +403,8 @@ jobs:
           tags: |
             ghcr.io/${{ steps.prep.outputs.owner }}/shoplite:${{ github.ref_name }}
             ghcr.io/${{ steps.prep.outputs.owner }}/shoplite:latest
+Tiêu chí hoàn thành: Tệp .github/workflows/release.yml có trigger tags: ['release-*'], permissions: packages: write, job publish phụ thuộc needs: test, bước chuyển GITHUB_REPOSITORY_OWNER sang chữ thường, truyền APP_VERSION=${{ github.ref_name }} và đẩy đủ 2 tag (:${{ github.ref_name }} và :latest).
+
 Commit code lên main, tạo tag release-1 và push:
 
 Bash
@@ -366,11 +413,15 @@ git commit -m "Fix junior production stack and GHCR release pipeline"
 git push origin main
 git tag -a release-1 -m "Release 1"
 git push origin release-1
+Tiêu chí hoàn thành: Cả hai lệnh git push đều thành công; lệnh git rev-parse release-1^{commit} và git rev-parse main trả về cùng một mã hash (chứng minh tag release-1 trỏ vào commit trên nhánh main).
+
 Chuyển quyền truy cập image trên GHCR sang Public (DO-J6):
 
 Chờ tab Actions chạy xanh workflow Release Image.
 
 Vào trang hồ sơ GitHub cá nhân → tab Packages → chọn shoplite → Package settings → Change visibility → chọn Public.
+
+Tiêu chí hoàn thành: Workflow Release Image trên tab Actions báo tích xanh ở cả 2 job test và publish; trên trang Packages → shoplite hiển thị nhãn Public (không còn biểu tượng ổ khóa Private).
 
 Kéo image từ GHCR về chạy thử và kiểm tra /api/version:
 
@@ -380,7 +431,7 @@ docker run -d --name test-ghcr -e SPRING_PROFILES_ACTIVE=local -p 8088:8080 ghcr
 sleep 10
 curl http://localhost:8088/api/version
 docker rm -f test-ghcr
-Đạt yêu cầu: Trả về chính xác {"version":"release-1"}.
+Tiêu chí hoàn thành: Lệnh docker pull tải được image về mà không cần đăng nhập (xác nhận package đã Public); curl http://localhost:8088/api/version trả về chính xác {"version":"release-1"}; container tạm test-ghcr đã được xóa.
 
 140 – 150' | Hoàn thiện bai_lam.md & Chốt Mốc 2 (Pha 2 – AI-2)
 Điền báo cáo sự cố vào bai_lam.md (4.3.3): Trình bày rõ ràng từng lỗi đã xử lý ở Mục 4.3.1 (junior/) và Mục 4.3.2 (release.yml) theo đủ 4 ý:
@@ -393,7 +444,11 @@ Cách sửa: Tệp nào đã được chỉnh sửa và sửa như thế nào.
 
 Lệnh kiểm chứng: Lệnh đã chạy để xác nhận lỗi được khắc phục.
 
+Tiêu chí hoàn thành: Mọi lỗi đã sửa ở junior/ và release.yml đều có đủ 4 tiểu mục rõ ràng kèm trích dẫn dòng log thực tế.
+
 Điền nhật ký sử dụng AI vào bai_lam.md (4.3.3): Ghi lại toàn bộ các lượt tương tác với AI trong Pha 2 gồm: câu hỏi đã đặt, giải pháp AI đề xuất, phần nào giữ nguyên, phần nào chỉnh sửa hoặc loại bỏ và lý do kỹ thuật tương ứng.
+
+Tiêu chí hoàn thành: Mục nhật ký AI liệt kê đầy đủ các prompt đã dùng trong Pha 2 và giải thích rõ lý do giữ, sửa hoặc loại bỏ từng gợi ý của AI.
 
 Commit và push chốt bài trước phút 150:
 
@@ -402,4 +457,8 @@ git status
 git add bai_lam.md
 git commit -m "Add troubleshooting report and AI usage log"
 git push origin main
+Tiêu chí hoàn thành: git status báo working tree clean và Your branch is up to date with 'origin/main'.
+
 Rà soát lần cuối trên trình duyệt GitHub: Xác nhận commit cuối cùng đã nằm trên nhánh main, cả hai tag v1.0.0 và release-1 đều hiển thị đúng commit trên main, package shoplite ở chế độ Public và toàn bộ workflow trên tab Actions đều xanh.
+
+Tiêu chí hoàn thành: Trên giao diện web GitHub trước phút 150: commit mới nhất trên main là commit cập nhật bai_lam.md, mục Tags có đủ v1.0.0 và release-1, tab Actions xanh toàn bộ, và Packages → shoplite ở trạng thái Public.
