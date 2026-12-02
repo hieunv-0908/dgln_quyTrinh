@@ -1,3 +1,5 @@
+Codespaces: Rebuild Container (khởi tạo lại nếu không cài được docker hoặc java)
+
 00 – 10' | Khởi tạo Repository & GitHub Codespaces (Pha 1 – AI-0)
 Tạo repository rỗng trên GitHub: Tạo repo mới đặt đúng tên [Tên_Lớp]_DevOps_DanhGiaNangLuc, chế độ Public, không tích chọn khởi tạo README, .gitignore hay LICENSE.
 
