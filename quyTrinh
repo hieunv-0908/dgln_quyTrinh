@@ -1,0 +1,403 @@
+00 – 10' | Khởi tạo Repository & GitHub Codespaces (Pha 1 – AI-0)
+Tạo repository rỗng trên GitHub: Tạo repo mới đặt đúng tên [Tên_Lớp]_DevOps_DanhGiaNangLuc, chế độ Public, không tích chọn khởi tạo README, .gitignore hay LICENSE.
+
+Clone từ shoplite.bundle trên laptop cá nhân: Mở terminal tại thư mục chứa tệp shoplite.bundle, chạy tuần tự các lệnh sau (lưu ý phải chạy git branch --track trước khi đổi origin sang GitHub):
+
+Bash
+git clone shoplite.bundle shoplite
+cd shoplite
+git branch --track feature/bao-cao origin/feature/bao-cao
+git remote set-url origin https://github.com/<tai_khoan>/<ten_repo>.git
+git push -u origin main feature/bao-cao
+Khởi tạo Codespaces trên trình duyệt: Vào trang repository trên GitHub → Code → Codespaces → Create codespace on main.
+
+Cấu hình nhánh & kiểm tra môi trường trong Codespaces: Mở Terminal của Codespaces và chạy:
+
+Bash
+git branch --track feature/bao-cao origin/feature/bao-cao
+git branch -a
+docker version
+java -version
+Đạt yêu cầu: git branch -a hiển thị cả main và feature/bao-cao; Docker và JDK 17 trả về phiên bản hợp lệ.
+
+10 – 35' | Hoàn tất Tầng Intern – Mục 4.1 (Pha 1 – AI-0)
+Gộp nhánh feature/bao-cao vào main và xử lý xung đột (DO-I1, DO-I2):
+
+Bash
+git checkout main
+git merge feature/bao-cao
+Mở CHANGELOG.md, giữ lại cả hai dòng nội dung mới của hai nhánh, xóa sạch toàn bộ các ký tự đánh dấu xung đột (<<<<<<<, =======, >>>>>>>), sau đó hoàn tất merge commit:
+
+Bash
+git add CHANGELOG.md
+git commit -m "Merge branch feature/bao-cao into main"
+Hoàn tác commit tắt test (DO-I3): Xem mã hash của commit "Tạm tắt test cho build nhanh" và dùng git revert để tạo commit đảo ngược:
+
+Bash
+git log --oneline
+git revert <ma_commit> --no-edit
+Chạy kiểm tra nhanh để chắc chắn bộ test đã bật lại:
+
+Bash
+(cd app && ./gradlew test)
+Gỡ theo dõi .env và cập nhật .gitignore (DO-I4):
+
+Bash
+git rm --cached .env
+echo ".env" >> .gitignore
+git add .gitignore
+git commit -m "Stop tracking .env and ignore it"
+(Chỉ ghi .env, không ghi .env* để tránh chặn tệp .env.example ở phần sau).
+
+Gắn tag có chú thích v1.0.0 và đẩy lên GitHub (DO-I5):
+
+Bash
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin main
+git push origin v1.0.0
+Viết script chạy Nginx (4.1.2 – DO-I6, DO-I7, DO-I9): Tạo nội dung tệp intern/run_nginx.sh, thêm dòng xóa container cũ ở đầu để chạy lại lần 2 không báo lỗi trùng tên:
+
+Bash
+#!/bin/sh
+docker rm -f web-tinh 2>/dev/null || true
+docker run -d \
+  --name web-tinh \
+  --restart unless-stopped \
+  -p 8081:80 \
+  -v "$(pwd)/intern/site:/usr/share/nginx/html:ro" \
+  nginx:1.27-alpine
+Viết script chạy PostgreSQL (4.1.3 – DO-I8, DO-I9): Tạo nội dung tệp intern/run_db.sh:
+
+Bash
+#!/bin/sh
+docker rm -f db-thu 2>/dev/null || true
+docker run -d \
+  --name db-thu \
+  --restart unless-stopped \
+  -e POSTGRES_DB=shoplite \
+  -e POSTGRES_USER=shoplite \
+  -e POSTGRES_PASSWORD=thu123 \
+  -p 5433:5432 \
+  -v pgdata-thu:/var/lib/postgresql/data \
+  postgres:16-alpine
+Kiểm thử chạy 2 lần liên tiếp, sau đó commit và push:
+
+Bash
+chmod +x intern/run_nginx.sh intern/run_db.sh
+sh intern/run_nginx.sh && sh intern/run_nginx.sh
+sh intern/run_db.sh && sh intern/run_db.sh
+curl -i http://localhost:8081
+docker ps
+git add intern/run_nginx.sh intern/run_db.sh
+git commit -m "Add run_nginx.sh and run_db.sh scripts"
+git push origin main
+35 – 80' | Hoàn tất Tầng Fresher – Mục 4.2 (Pha 1 – AI-0)
+Viết Multi-stage app/Dockerfile (4.2.1 – DO-F1 đến DO-F4): Dùng JDK 17 ở giai đoạn build và JRE 17 Alpine ở giai đoạn chạy với user không phải root:
+
+Dockerfile
+FROM eclipse-temurin:17-jdk-alpine AS build
+WORKDIR /workspace
+COPY gradlew .
+COPY gradle gradle
+COPY build.gradle settings.gradle .
+RUN chmod +x gradlew
+COPY src src
+RUN ./gradlew bootJar --no-daemon
+
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+COPY --from=build /workspace/build/libs/shoplite.jar app.jar
+RUN chown appuser:appgroup app.jar
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
+Build và kiểm chứng image độc lập:
+
+Bash
+docker build -t shoplite app
+docker images shoplite
+docker run --rm --entrypoint whoami shoplite
+docker run -d --name test-app -p 8080:8080 -e SPRING_PROFILES_ACTIVE=local shoplite
+sleep 10 && curl http://localhost:8080/actuator/health
+docker rm -f test-app
+Đạt yêu cầu: Kích thước image nhỏ hơn 350 MB, whoami trả về appuser, endpoint /actuator/health trả về {"status":"UP",...}.
+
+Tạo .env.example và docker-compose.yml ở thư mục gốc (4.2.2 – DO-F5 đến DO-F7):
+
+Tệp .env.example:
+
+Đoạn mã
+DB_NAME=shoplite
+DB_USER=shoplite
+DB_PASSWORD=shoplite
+APP_PORT=8080
+Tệp docker-compose.yml:
+
+YAML
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - shoplite-db-data:/var/lib/postgresql/data
+    networks:
+      - shoplite-net
+
+  app:
+    build: ./app
+    restart: on-failure
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${APP_PORT}:8080"
+    depends_on:
+      - db
+    networks:
+      - shoplite-net
+
+volumes:
+  shoplite-db-data:
+
+networks:
+  shoplite-net:
+Kiểm thử lưu trữ dữ liệu qua down và up:
+
+Bash
+cp .env.example .env
+docker compose up -d --build
+sleep 12
+curl http://localhost:8080/actuator/health
+curl -X POST http://localhost:8080/api/products -H "Content-Type: application/json" -d '{"name":"But bi","price":5000}'
+docker compose down
+docker compose up -d
+sleep 12
+curl http://localhost:8080/api/products
+docker compose down -v
+Tạo pipeline CI tại .github/workflows/ci.yml (4.2.3 – DO-F8 đến DO-F10):
+
+YAML
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - run: chmod +x gradlew
+      - run: ./gradlew test
+      - run: ./gradlew bootJar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shoplite-jar
+          path: app/build/libs/shoplite.jar
+Commit và đẩy toàn bộ phần Fresher lên main:
+
+Bash
+git status
+git add app/Dockerfile .env.example docker-compose.yml .github/workflows/ci.yml
+git commit -m "Add Dockerfile, Docker Compose, and CI workflow"
+git push origin main
+80 – 90' | Đệm an toàn chốt Mốc 1 (Pha 1 – AI-0)
+Xác nhận trạng thái CI trên GitHub: Mở tab Actions của repository, kiểm tra workflow CI trên commit mới nhất của main đã chạy xong và báo tích xanh (DO-F9). Nếu Actions bị khóa, vào Settings → Actions → General → Allow all actions and reusable workflows.
+
+Kiểm tra cấu trúc nhánh main và tag trên web GitHub:
+
+Đảm bảo nhánh main có đủ: intern/run_nginx.sh, intern/run_db.sh, app/Dockerfile, docker-compose.yml, .env.example, .github/workflows/ci.yml và không có file .env.
+
+Vào mục Tags xác nhận v1.0.0 đang trỏ đúng commit của Mục 4.1.1.
+
+Giải phóng cổng tạm (nếu cần): Kiểm tra docker ps và dừng các container tạm đang chiếm cổng 8080 để tránh xung đột khi sang Pha 2.
+
+90 – 120' | Sửa hệ thống junior/ & Nâng cao Compose (Pha 2 – AI-2)
+Khởi chạy thử để thu thập log lỗi gốc (phục vụ báo cáo 4.3.3):
+
+Bash
+cp junior/.env.example junior/.env
+docker compose -f junior/docker-compose.yml up -d --build
+docker compose -f junior/docker-compose.yml ps
+docker compose -f junior/docker-compose.yml logs
+Rà soát và sửa lỗi trên 3 tệp của thư mục junior/ (4.3.1):
+
+junior/nginx/default.conf: Sửa proxy_pass để trỏ đúng tên service và cổng nội bộ http://app:8080; (khắc phục lỗi trỏ nhầm localhost hoặc sai tên service/cổng).
+
+junior/docker-compose.yml & junior/.env.example:
+
+Sửa DB_HOST: db trong service app (tránh trỏ localhost).
+
+Đồng bộ tên biến môi trường giữa .env.example và docker-compose.yml (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD cho db; DB_NAME, DB_USER, DB_PASSWORD cho app).
+
+Đảm bảo cả 3 dịch vụ (nginx/proxy, app, db) nằm trong cùng một network.
+
+Bổ sung Healthcheck, khởi động tuần tự (DO-J3, DO-J4) và các cấu hình nâng cao (DO-JA1, DO-JA2) vào junior/docker-compose.yml:
+
+Chỉ proxy mở cổng (DO-JA1): Giữ ports: - "8080:80" ở dịch vụ proxy; xóa bỏ hoàn toàn mục ports: khỏi app và db.
+
+Chính sách khởi động lại (DO-JA1): Đặt restart: unless-stopped cho cả 3 dịch vụ.
+
+Giới hạn bộ nhớ cho app (DO-JA2): Thêm mem_limit: 512m vào định nghĩa dịch vụ app.
+
+Healthcheck cho db:
+
+YAML
+healthcheck:
+  test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+  interval: 5s
+  timeout: 5s
+  retries: 10
+Healthcheck cho app (dùng wget vì image JRE Alpine có sẵn wget, không có curl):
+
+YAML
+healthcheck:
+  test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+  interval: 10s
+  timeout: 5s
+  retries: 10
+  start_period: 20s
+Chờ db sẵn sàng thực sự (DO-J4): Cấu hình depends_on của app:
+
+YAML
+depends_on:
+  db:
+    condition: service_healthy
+Kiểm chứng khởi động sạch trên volume trống:
+
+Bash
+docker compose -f junior/docker-compose.yml down -v
+docker compose -f junior/docker-compose.yml up -d --build
+docker compose -f junior/docker-compose.yml ps
+docker inspect --format '{{.Name}}: RestartCount={{.RestartCount}} Health={{.State.Health.Status}}' $(docker compose -f junior/docker-compose.yml ps -q)
+curl -i http://localhost:8080/api/products
+curl -i http://localhost:8080/actuator/health
+Đạt yêu cầu: db và app đều ở trạng thái healthy, RestartCount=0, cả 2 lệnh curl qua cổng 8080 trả về 200 OK và "status":"UP". Xóa tệp tạm junior/.env trước khi commit.
+
+120 – 140' | Sửa Pipeline phát hành GHCR & Nâng cao CD (Pha 2 – AI-2)
+Cập nhật app/Dockerfile để nhận version từ tag lúc build (DO-JA4): Thêm 2 dòng sau vào trước ENTRYPOINT của giai đoạn chạy trong app/Dockerfile:
+
+Dockerfile
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
+Đọc và sửa tệp .github/workflows/release.yml (4.3.2 + DO-JA3, DO-JA4): Ghi lại các lỗi sẵn có trong tệp gốc (như sai filter tag release-*, thiếu quyền packages: write, tên tài khoản viết hoa gây lỗi định dạng Docker tag, sai đường dẫn context: ./app), sau đó cập nhật thành:
+
+YAML
+name: Release Image
+
+on:
+  push:
+    tags:
+      - 'release-*'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - run: chmod +x gradlew
+      - run: ./gradlew test
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lowercase repository owner
+        id: prep
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          push: true
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+          tags: |
+            ghcr.io/${{ steps.prep.outputs.owner }}/shoplite:${{ github.ref_name }}
+            ghcr.io/${{ steps.prep.outputs.owner }}/shoplite:latest
+Commit code lên main, tạo tag release-1 và push:
+
+Bash
+git add app/Dockerfile .github/workflows/release.yml junior/
+git commit -m "Fix junior production stack and GHCR release pipeline"
+git push origin main
+git tag -a release-1 -m "Release 1"
+git push origin release-1
+Chuyển quyền truy cập image trên GHCR sang Public (DO-J6):
+
+Chờ tab Actions chạy xanh workflow Release Image.
+
+Vào trang hồ sơ GitHub cá nhân → tab Packages → chọn shoplite → Package settings → Change visibility → chọn Public.
+
+Kéo image từ GHCR về chạy thử và kiểm tra /api/version:
+
+Bash
+docker pull ghcr.io/<tai_khoan_chu_thuong>/shoplite:release-1
+docker run -d --name test-ghcr -e SPRING_PROFILES_ACTIVE=local -p 8088:8080 ghcr.io/<tai_khoan_chu_thuong>/shoplite:release-1
+sleep 10
+curl http://localhost:8088/api/version
+docker rm -f test-ghcr
+Đạt yêu cầu: Trả về chính xác {"version":"release-1"}.
+
+140 – 150' | Hoàn thiện bai_lam.md & Chốt Mốc 2 (Pha 2 – AI-2)
+Điền báo cáo sự cố vào bai_lam.md (4.3.3): Trình bày rõ ràng từng lỗi đã xử lý ở Mục 4.3.1 (junior/) và Mục 4.3.2 (release.yml) theo đủ 4 ý:
+
+Hiện tượng: Lỗi gì, quan sát được ở đâu (trích dẫn dòng log lỗi cụ thể).
+
+Nguyên nhân: Nguyên nhân kỹ thuật gốc rễ gây ra lỗi.
+
+Cách sửa: Tệp nào đã được chỉnh sửa và sửa như thế nào.
+
+Lệnh kiểm chứng: Lệnh đã chạy để xác nhận lỗi được khắc phục.
+
+Điền nhật ký sử dụng AI vào bai_lam.md (4.3.3): Ghi lại toàn bộ các lượt tương tác với AI trong Pha 2 gồm: câu hỏi đã đặt, giải pháp AI đề xuất, phần nào giữ nguyên, phần nào chỉnh sửa hoặc loại bỏ và lý do kỹ thuật tương ứng.
+
+Commit và push chốt bài trước phút 150:
+
+Bash
+git status
+git add bai_lam.md
+git commit -m "Add troubleshooting report and AI usage log"
+git push origin main
+Rà soát lần cuối trên trình duyệt GitHub: Xác nhận commit cuối cùng đã nằm trên nhánh main, cả hai tag v1.0.0 và release-1 đều hiển thị đúng commit trên main, package shoplite ở chế độ Public và toàn bộ workflow trên tab Actions đều xanh.
