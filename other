@@ -1,0 +1,99 @@
+1. Điều phối nhánh Git với cherry-pick, stash và reset
+Thay vì gộp cả nhánh, đề giả lập tình huống bạn đang làm dở việc thì phải xử lý gấp một bản vá lỗi hoặc tách riêng một tính năng.
+
+Yêu cầu thường gặp:
+
+Đang sửa dở file trên nhánh feature nhưng phải quay về main gấp mà chưa muốn commit → dùng git stash để cất tạm, xử lý xong mới git stash pop lấy lại.
+
+Chỉ lấy duy nhất 1 commit sửa lỗi từ nhánh dev sang main (không merge toàn bộ nhánh dev) → dùng git cherry-pick <ma_commit>.
+
+Lỡ commit nhầm file hoặc sai message trên máy (chưa push) và muốn hủy commit đó nhưng giữ nguyên code đã sửa → dùng git reset --soft HEAD~1.
+
+Bộ lệnh mẫu:
+
+Bash
+git stash push -m "tam-cat-code"
+git checkout main
+git cherry-pick <ma_commit_sua_loi>
+git push origin main
+git checkout feature && git stash pop
+Tiêu chí hoàn thành:
+
+git log -n 2 --oneline trên main hiển thị đúng commit được bốc sang mà không kéo theo các commit rác khác của nhánh dev.
+
+git stash list trả về rỗng sau khi hoàn tất công việc.
+
+2. Kết nối nhiều container thủ công qua Docker Network & docker cp
+Thay vì chạy 2 container độc lập (Nginx và PostgreSQL như đề mẫu), đề yêu cầu bạn tự nối mạng cho 2 container giao tiếp với nhau bằng lệnh docker run thuần (chưa dùng Docker Compose).
+
+Yêu cầu thường gặp:
+
+Tạo một mạng bridge tự định nghĩa (docker network create).
+
+Chạy container Database gắn vào mạng đó, sau đó chạy container thứ hai (như backend app, Adminer hoặc Nginx reverse proxy) vào cùng mạng đó để chúng gọi nhau qua tên container.
+
+Chép một tệp cấu hình từ máy thật vào bên trong container đang chạy bằng docker cp và nạp lại cấu hình (reload).
+
+Bộ lệnh mẫu:
+
+Bash
+docker network create mang-noi-bo 2>/dev/null || true
+docker rm -f db-test web-proxy 2>/dev/null || true
+docker run -d --name db-test --network mang-noi-bo -e POSTGRES_PASSWORD=123 postgres:16-alpine
+docker run -d --name web-proxy --network mang-noi-bo -p 8081:80 nginx:1.27-alpine
+docker cp intern/default.conf web-proxy:/etc/nginx/conf.d/default.conf
+docker exec web-proxy nginx -s reload
+Tiêu chí hoàn thành:
+
+Lệnh docker network inspect mang-noi-bo liệt kê tên của cả hai container trong mục "Containers".
+
+Lệnh docker exec web-proxy nginx -t báo syntax is ok và test is successful.
+
+3. Khám bệnh & Sửa lỗi container từ script có sẵn (Docker Inspect & Logs)
+Đề cung cấp sẵn một thư mục chứa script khởi chạy hoặc một vài container đang chạy lỗi, yêu cầu bạn tự điều tra thông số và khởi chạy lại cho đúng.
+
+Yêu cầu thường gặp:
+
+Container vừa chạy lên đã tắt (Exited (1)) hoặc báo lỗi kết nối → đọc log bằng docker logs <ten_container>.
+
+Đề yêu cầu tìm mật khẩu, biến môi trường, địa chỉ IP nội bộ hoặc đường dẫn volume của một container đang chạy sẵn để cấu hình cho container khác → dùng docker inspect.
+
+Sửa lại tham số cổng (-p), biến môi trường (-e) hoặc đường dẫn mount (-v) trong script .sh và chạy lại.
+
+Bộ lệnh mẫu:
+
+Bash
+docker ps -a
+docker logs <ten_container_loi>
+docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' <ten_container>
+docker inspect --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' <ten_container>
+Tiêu chí hoàn thành:
+
+docker ps hiển thị container ở trạng thái Up ổn định (không bị Restarting liên tục).
+
+Các thông số trong docker inspect khớp hoàn toàn với yêu cầu đề bài.
+
+4. Viết Shell Script tự động hóa & Xử lý sự cố Linux cơ bản
+Kiểm tra kỹ năng làm việc trực tiếp trên môi trường Linux server (phân quyền, xử lý văn bản/log, tự động hóa kiểm tra dịch vụ).
+
+Yêu cầu thường gặp:
+
+Khắc phục lỗi không chạy được script/binary do thiếu quyền thực thi (Permission denied) hoặc sai định dạng xuống dòng Windows (CRLF).
+
+Lọc các dòng lỗi ERROR từ một tệp log lớn và xuất ra tệp báo cáo riêng.
+
+Viết một script check.sh kiểm tra nếu container chưa chạy hoặc cổng HTTP không trả về mã 200 thì tự động khởi động lại container đó.
+
+Bộ lệnh mẫu:
+
+Bash
+#!/bin/sh
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8081)
+if [ "$STATUS" != "200" ]; then
+  docker restart web-tinh
+fi
+Tiêu chí hoàn thành:
+
+Script có dòng đầu #!/bin/sh, định dạng xuống dòng LF, đã cấp quyền thực thi (chmod +x) và lưu quyền vào Git (git update-index --chmod=+x <ten_file>.sh).
+
+Chạy sh <ten_file>.sh kết thúc với mã thoát 0 (echo $? in ra 0) và chạy lặp lại nhiều lần không phát sinh lỗi.
